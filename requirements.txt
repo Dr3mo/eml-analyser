@@ -1,0 +1,5 @@
+EML Analyser dependencies
+All dependencies are optional - the tool falls back to stdlib-only behaviour
+when they are not installed.
+Better HTML/URL parsing in email bodies (recommended)
+beautifulsoup4>=4.11.0
