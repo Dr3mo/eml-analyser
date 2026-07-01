@@ -19,6 +19,7 @@ Built for the "I've just been forwarded a suspicious email, tell me what's going
 
 ## Screenshots
 
+These screenshots were generated from the sample emails in the [`samples/`](samples/) directory — running the tool against them will produce reports identical to what you see below.
 Below are the reports generated from the two sample emails included with this project — one clean, one obvious phishing — to illustrate what the tool produces end to end.
 
 ### Clean email
@@ -75,6 +76,13 @@ pip install -r requirements.txt
 ```
 
 That's it. The tool is a single self-contained script.
+
+Try it immediately against one of the included sample emails to see what the tool produces:
+
+```bash
+python eml_analyser.py samples/sample_benign.eml
+python eml_analyser.py samples/sample_phishing.eml
+```
 
 ## Usage
 
