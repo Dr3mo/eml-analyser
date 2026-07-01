@@ -8,6 +8,8 @@
 # ─────────────────────────────────────────────────────────────────────
 
 # ── Real email samples & generated reports ─────────────────────────
+# Block .eml files globally to prevent accidental commits of real
+# analysed emails (they contain personal info).
 *.eml
 *.msg
 *.mbox
@@ -16,11 +18,18 @@
 *_iocs.json
 *_iocs.csv
 
-# Anywhere the analyst might drop samples locally
-/samples/
+# Anywhere the analyst might drop working samples locally
 /testdata/
 /inbox/
 /cases/
+
+# Exception: the curated synthetic samples committed to the repo ARE
+# intended to be tracked. They use RFC-reserved domains/IPs and
+# contain no real personal data. This whitelist keeps them in scope
+# even though .eml is blocked globally above.
+!samples/
+!samples/*.eml
+!samples/*.md
 
 # ── Python ──────────────────────────────────────────────────────────
 __pycache__/
