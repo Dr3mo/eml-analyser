@@ -1,0 +1,72 @@
+# ─────────────────────────────────────────────────────────────────────
+# EML Analyser - .gitignore
+# ─────────────────────────────────────────────────────────────────────
+# The most important rules here are the ones that prevent real email
+# samples and their derived reports from ever being committed. Even a
+# personal test .eml contains your email address, tracking IDs, and
+# other identifying info that should never be pushed to a public repo.
+# ─────────────────────────────────────────────────────────────────────
+
+# ── Real email samples & generated reports ─────────────────────────
+*.eml
+*.msg
+*.mbox
+*_analysis.html
+*_analysis.json
+*_iocs.json
+*_iocs.csv
+
+# Anywhere the analyst might drop samples locally
+/samples/
+/testdata/
+/inbox/
+/cases/
+
+# ── Python ──────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ── Virtual environments ────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+.env
+
+# ── IDE / editor files ──────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ── Anaconda / Jupyter ──────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb
+
+# ── Logs & temp ─────────────────────────────────────────────────────
+*.log
+*.tmp
+*.bak
+tmp/
