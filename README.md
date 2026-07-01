@@ -17,6 +17,38 @@ Built for the "I've just been forwarded a suspicious email, tell me what's going
 - **IOC extraction** — domains, IPs, URLs, email addresses, and file hashes, all defanged, ready to paste into a ticket or hunt query
 - **Auto-opens the HTML report** in your default browser when finished
 
+## Screenshots
+
+Below are the reports generated from the two sample emails included with this project — one clean, one obvious phishing — to illustrate what the tool produces end to end.
+
+### Clean email
+
+![Overview and verdict cards for a clean email](screenshots/01_benign_overview.png)
+*Overall risk banner, verdict cards, and header summary for a legitimate marketing email — LOW risk, no contributing factors.*
+
+![Received-hop routing chain](screenshots/02_benign_routing.png)
+*Per-hop breakdown of the Received chain, with sender and receiver split cleanly and TLS badges on every hop.*
+
+![Security gateway verdicts](screenshots/03_benign_gateway.png)
+*Microsoft SCL and BCL scores parsed with human-readable meanings, plus the Originating-IP Header Claims table for cross-referencing.*
+
+### Phishing email
+
+![Overview and contributing factors panel for a phishing email](screenshots/04_phishing_overview.png)
+*HIGH risk banner with the Contributing Factors panel listing every triggered indicator and its weight — full transparency behind the score.*
+
+![Sender identity with domain mismatch alert](screenshots/05_phishing_sender.png)
+*Sender Identity card showing the visible From, envelope sender, Reply-To, and DKIM domain — with a mismatch alert when they do not align.*
+
+![URL display-vs-href mismatch detection](screenshots/06_phishing_urls.png)
+*URLs table flagging a visible-text-vs-actual-href mismatch — the visible link claimed to go to `microsoftonline.example` but the actual destination was a credential-harvesting host.*
+
+![Attachment metadata and risk assessment](screenshots/07_phishing_attachment.png)
+*Attachment section showing metadata, hashes, and risk notes for a suspicious HTML attachment — payload is never written to disk.*
+
+![Indicators of Compromise section](screenshots/08_phishing_iocs.png)
+*Copy-paste-ready IOC block with defanged domains, IPs, URLs, email addresses, and file hashes.*
+
 ## Safety model
 
 This tool is designed to run on an analyst workstation without adding risk:
