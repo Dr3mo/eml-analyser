@@ -20,6 +20,7 @@ Built for the "I've just been forwarded a suspicious email, tell me what's going
 ## Screenshots
 
 These screenshots were generated from the sample emails in the [`samples/`](samples/) directory — running the tool against them will produce reports identical to what you see below.
+
 Below are the reports generated from the two sample emails included with this project — one clean, one obvious phishing — to illustrate what the tool produces end to end.
 
 ### Clean email
