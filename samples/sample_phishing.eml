@@ -1,0 +1,82 @@
+Received: from MB01.corp.example.com (2001:db8:100:1::5)
+ by MB09.corp.example.com with HTTPS; Wed, 15 Oct 2025 14:32:47 +0000
+Received: from EDGE02.protect.example.com (2001:db8:100:2::12)
+ by MB01.corp.example.com (2001:db8:100:1::5) with
+ Microsoft SMTP Server (version=TLS1_2,
+ cipher=TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384) id 15.20.7892.24; Wed, 15 Oct 2025 14:32:46 +0000
+Received: from vps-8874.hosting-cheap.test (198.51.100.77)
+ by EDGE02.protect.example.com (10.10.20.30) with Microsoft
+ SMTP Server (version=TLS1_2, cipher=TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384) id
+ 15.20.7892.22 via Frontend Transport; Wed, 15 Oct 2025 14:32:45 +0000
+Authentication-Results: spf=fail (sender IP is 198.51.100.77)
+ smtp.mailfrom=bounce@hosting-cheap.test; dkim=none;
+ dmarc=fail action=none header.from=microsoftonline.example;
+ compauth=fail reason=001
+Received-SPF: Fail (protect.example.com: domain of hosting-cheap.test
+ does not designate 198.51.100.77 as permitted sender)
+ receiver=protect.example.com; client-ip=198.51.100.77;
+ helo=vps-8874.hosting-cheap.test
+Date: Wed, 15 Oct 2025 14:32:44 +0000
+From: Microsoft Account Team <security-alert@microsoftonline.example>
+Reply-To: verify@credential-check.test
+To: alice@example.com
+Subject: URGENT: Your account will be suspended in 24 hours
+Message-ID: <20251015143244.spoofed12345@hosting-cheap.test>
+Return-Path: bounce@hosting-cheap.test
+X-Sender-IP: 198.51.100.77
+X-Originating-IP: 198.51.100.77
+X-Mailer: PHPMailer 5.2.7
+X-MS-Exchange-Organization-SCL: 9
+X-MS-Exchange-Organization-AuthAs: Anonymous
+X-Microsoft-Antispam: BCL:7
+X-Forefront-Antispam-Report: CIP:198.51.100.77;CTRY:RU;SFV:SPM;CAT:PHSH;PTR:vps-8874.hosting-cheap.test
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="boundary_phish_outer_001"
+
+--boundary_phish_outer_001
+Content-Type: multipart/alternative; boundary="boundary_phish_inner_001"
+
+--boundary_phish_inner_001
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Dear Customer,
+
+We have detected unusual sign-in activity on your Microsoft account.
+
+Your account will be suspended in 24 hours unless you verify your identity immediately.
+
+Verify now: https://login.microsoftonline.example/verify
+
+Failure to verify will result in permanent account closure.
+
+Microsoft Account Security Team
+--boundary_phish_inner_001
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+<html>
+<body style="font-family: Arial, sans-serif;">
+<h2>Unusual sign-in activity detected</h2>
+<p>Dear Customer,</p>
+<p>We have detected unusual sign-in activity on your Microsoft account.</p>
+<p><strong>Your account will be suspended in 24 hours</strong> unless you verify your identity immediately.</p>
+<p><a href="https://credential-harvester.test/mslogin/steal.php?id=alice">https://login.microsoftonline.example/verify</a></p>
+<p>Failure to verify will result in permanent account closure.</p>
+<p>Please also see the attached document for further instructions.</p>
+<p>Microsoft Account Security Team</p>
+</body>
+</html>
+--boundary_phish_inner_001--
+
+--boundary_phish_outer_001
+Content-Type: text/html; name="Account_Verification.html"
+Content-Disposition: attachment; filename="Account_Verification.html"
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PGJvZHk+PGgxPkZha2UgY3JlZGVudGlhbCBoYXJ2ZXN0aW5nIHBhZ2UgLSB0aGlzIGlz
+IGEgc2FtcGxlIGF0dGFjaG1lbnQgZm9yIHRlc3RpbmcgcHVycG9zZXMuIFRoaXMgaXMgTk9UIGEg
+cmVhbCBjcmVkZW50aWFsIGhhcnZlc3Rlci4gVGhpcyBpcyBhIHNhbXBsZSBmb3IgdGhlIEVNTCBB
+bmFseXNlciBwaGlzaGluZyB0cmlhZ2UgdG9vbC48L2gxPjwvYm9keT48L2h0bWw+
+
+--boundary_phish_outer_001--

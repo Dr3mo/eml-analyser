@@ -1,0 +1,69 @@
+Received: from MB01.corp.example.com (2001:db8:100:1::5)
+ by MB09.corp.example.com with HTTPS; Wed, 15 Oct 2025 09:14:11 +0000
+Received: from EDGE02.protect.example.com (2001:db8:100:2::12)
+ by MB01.corp.example.com (2001:db8:100:1::5) with
+ Microsoft SMTP Server (version=TLS1_3,
+ cipher=TLS_AES_256_GCM_SHA384) id 15.20.7892.24; Wed, 15 Oct 2025 09:14:10 +0000
+Received: from mail01.marketing.example.org (203.0.113.42)
+ by EDGE02.protect.example.com (10.10.20.30) with Microsoft
+ SMTP Server (version=TLS1_3, cipher=TLS_AES_256_GCM_SHA384) id
+ 15.20.7892.22 via Frontend Transport; Wed, 15 Oct 2025 09:14:09 +0000
+Authentication-Results: spf=pass (sender IP is 203.0.113.42)
+ smtp.mailfrom=marketing.example.org; dkim=pass (signature was verified)
+ header.d=example.org; dmarc=pass action=none
+ header.from=example.org; compauth=pass reason=100
+Received-SPF: Pass (protect.example.com: domain of marketing.example.org
+ designates 203.0.113.42 as permitted sender)
+ receiver=protect.example.com; client-ip=203.0.113.42;
+ helo=mail01.marketing.example.org; pr=C
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
+ d=example.org; s=marketing2025;
+ h=Date:From:To:Subject:MIME-Version:Content-Type:Message-ID;
+ bh=fakehashvaluefakehashvaluefakehashvaluefakehashvalue=;
+ b=fakedkimsignaturefakedkimsignaturefakedkimsignaturefakedkimsignature
+Date: Wed, 15 Oct 2025 09:14:08 +0000
+From: Example Weekly Digest <newsletter@marketing.example.org>
+Reply-To: Example Weekly Digest <newsletter@marketing.example.org>
+To: alice@example.com
+Subject: Your weekly digest is here
+Message-ID: <20251015091408.abcdef1234@marketing.example.org>
+Return-Path: bounce@marketing.example.org
+X-Mailer: ExampleMailer v4.2
+X-Sender-IP: 203.0.113.42
+X-Originating-IP: 203.0.113.42
+X-MS-Exchange-Organization-SCL: 1
+X-MS-Exchange-Organization-AuthAs: Anonymous
+X-Microsoft-Antispam: BCL:3
+X-Forefront-Antispam-Report: CIP:203.0.113.42;CTRY:GB;SFV:NSPM;CAT:NONE;PTR:mail01.marketing.example.org
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="boundary_benign_sample_001"
+
+--boundary_benign_sample_001
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Hi Alice,
+
+Here is your weekly digest from Example.
+
+Read this week's articles: https://www.example.org/digest/2025-w42
+Manage your subscription: https://www.example.org/account/preferences
+Unsubscribe: https://www.example.org/unsubscribe?token=abc123
+
+The Example Team
+--boundary_benign_sample_001
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+<html>
+<body>
+<h1>Your Weekly Digest</h1>
+<p>Hi Alice,</p>
+<p>Here is your weekly digest from Example.</p>
+<p><a href="https://www.example.org/digest/2025-w42">Read this week's articles</a></p>
+<p><a href="https://www.example.org/account/preferences">Manage your subscription</a></p>
+<p><a href="https://www.example.org/unsubscribe?token=abc123">Unsubscribe</a></p>
+<p>The Example Team</p>
+</body>
+</html>
+--boundary_benign_sample_001--
