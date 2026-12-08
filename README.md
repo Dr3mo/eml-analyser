@@ -6,15 +6,15 @@ Built for the "I've just been forwarded a suspicious email, tell me what's going
 
 ## Features
 
-- **Sender identity analysis** — visible From, envelope sender (P1), Reply-To, DKIM signing domain, and SPF `smtp.mailfrom` domain, with three-state alignment classification (exact match / registered-domain match / mismatch)
-- **Email authentication summary** — SPF, DKIM, and DMARC results with analyst notes for common misalignment patterns
+- **Sender identity analysis** — visible From, envelope sender (P1), Reply-To, DKIM signing domain, and SPF `smtp.mailfrom` domain, with three-state alignment classification (exact match / root-domain match / mismatch). A root-domain match (e.g. `amazon.co.uk` vs `bounces.amazon.co.uk`) is flagged for information but not scored, which avoids false positives on Reply-To and P1/P2 subdomain differences
+- **Email authentication summary** — SPF, DKIM, and DMARC results with additional notes for common misalignment patterns, labelled with envelope sender (P1) / Visible From (P2) so they cross-reference the Sender Identity card
 - **Received-hop analysis** — every hop broken down into sender host, sender IP, receiver host, receiver IP, TLS status, and timestamp, with hop 1 as the origin
 - **Security gateway verdicts** — parses Microsoft `SCL`, `PCL`, `BCL`, `X-Forefront-Antispam-Report`, `X-Microsoft-Antispam`, `Auth-As`, and Google `X-Gm-Spam` / `X-Gm-Phishy` headers with human-readable meanings
 - **Originating-IP header claims** — surfaces `X-Sender-IP`, `X-Originating-IP`, `X-Mailgun-Sending-Ip`, and similar headers so they can be cross-referenced against the Received chain to spot spoofing
 - **URL extraction and defanging** — CyberChef-compatible defanging (`hxxps[://]example[.]com`), with visible-text-versus-href mismatch detection
 - **Attachment metadata** — filename, size, SHA-256, MD5, extension analysis, double-extension detection, and risk level. **Payloads are never written to disk.**
 - **Weighted risk scoring** — real signals only (DMARC fail, URL mismatch, high-risk attachment, gateway PHSH verdict, sender-domain mismatch, SPF/DKIM fail, SCL/BCL scores). Contributing factors are listed under the risk banner for transparency.
-- **IOC extraction** — domains, IPs, URLs, email addresses, and file hashes, all defanged, ready to paste into a ticket or hunt query
+- **IOC extraction** — domains, IPs (IPv4 and IPv6, e.g. `2001[:]db8[:][:]1`), URLs, email addresses, and file hashes, all defanged, ready to paste into a ticket or hunt query. Each IOC has its own copy button (neutral = defanged copy). Domains, IPs, email addresses and URLs also have a red copy button for the original live value, which asks for confirmation first to prevent accidentally pasting a live malicious link
 - **Auto-opens the HTML report** in your default browser when finished
 
 ## Screenshots
@@ -26,7 +26,10 @@ Below are the reports generated from the two sample emails included with this pr
 ### Clean email
 
 ![Overview and verdict cards for a clean email](screenshots/01_benign_overview.png)
-*Overall risk banner, verdict cards, and header summary for a legitimate marketing email — LOW risk, no contributing factors.*
+*Overall risk banner, verdict cards, and header summary for a legitimate marketing email — LOW risk, no contributing factors. The amber **Sender Root-Domain Match** tile shows the DKIM domain (`example.org`) shares a root domain with the From domain (`marketing.example.org`) — informational, not scored.*
+
+![Sender identity with root-domain match and authentication notes](screenshots/10_benign_sender_auth.png)
+*Sender Identity card with the Root-Domain Match (Different Subdomain) note, and the Email Authentication table whose Additional Notes explain the alignment in P1/P2 terms.*
 
 ![Received-hop routing chain](screenshots/02_benign_routing.png)
 *Per-hop breakdown of the Received chain, with sender and receiver split cleanly and TLS badges on every hop.*
@@ -39,8 +42,8 @@ Below are the reports generated from the two sample emails included with this pr
 ![Overview and contributing factors panel for a phishing email](screenshots/04_phishing_overview.png)
 *HIGH risk banner with the Contributing Factors panel listing every triggered indicator and its weight — full transparency behind the score.*
 
-![Sender identity with domain mismatch alert](screenshots/05_phishing_sender.png)
-*Sender Identity card showing the visible From, envelope sender, Reply-To, and DKIM domain — with a mismatch alert when they do not align.*
+![Sender identity with domain mismatch alert and authentication results](screenshots/05_phishing_sender.png)
+*Sender Identity card showing the Visible From (P2), envelope sender (P1), Reply-To, and DKIM domain — with a mismatch alert when they do not share a root domain — followed by the Email Authentication table, where the Additional Notes tie the DMARC failure back to the Visible From (P2) domain.*
 
 ![URL display-vs-href mismatch detection](screenshots/06_phishing_urls.png)
 *URLs table flagging a visible-text-vs-actual-href mismatch — the visible link claimed to go to `microsoftonline.example` but the actual destination was a credential-harvesting host.*
@@ -48,8 +51,11 @@ Below are the reports generated from the two sample emails included with this pr
 ![Attachment metadata and risk assessment](screenshots/07_phishing_attachment.png)
 *Attachment section showing metadata, hashes, and risk notes for a suspicious HTML attachment — payload is never written to disk.*
 
-![Indicators of Compromise section](screenshots/08_phishing_iocs.png)
-*Copy-paste-ready IOC block with defanged domains, IPs, URLs, email addresses, and file hashes.*
+![Indicators of Compromise section with copy buttons](screenshots/08_phishing_iocs.png)
+*Defanged domains, IPs (IPv4 and IPv6), email addresses, URLs, and file hashes. Each IOC has a neutral copy button for the defanged value and a red button, with the same symbol, for the original live value. **Copy all (defanged)** grabs the whole block for a ticket.*
+
+![Warning shown before copying a live IOC](screenshots/09_phishing_copy_original_warning.png)
+*Clicking a red button opens this warning before anything is copied. Cancel has focus, so pressing Enter or Escape copies nothing, which prevents live malicious IOCs being pasted somewhere by accident.*
 
 ## Safety model
 
@@ -58,7 +64,8 @@ This tool is designed to run on an analyst workstation without adding risk:
 - Attachments are **never written to disk**. Payloads are decoded to memory for hashing only, then discarded.
 - The tool makes **no network requests**. No VirusTotal lookups, no DNS resolution, no URL fetches — everything is local.
 - **No dynamic code execution** anywhere. No `eval`, `exec`, `subprocess`, `os.system`, or `os.startfile` on the source `.eml`.
-- **All URLs in the report are defanged** so accidental clicks in the browser don't reach the destination.
+- **All URLs in the report are defanged** so accidental clicks in the browser don't reach the destination. Copying a live (un-defanged) IOC needs the red copy button plus a confirmation dialog.
+- **The report's only script is the built-in copy helper**, pinned by a SHA-256 hash in a Content-Security-Policy. No other script, remote resource, form or image can load in the report, even if an email contains crafted content.
 - The **email parser uses Python's `policy.compat32`** for robustness against malformed input.
 
 For sandbox extraction of attachment payloads (a higher-risk operation), a separate tool is recommended — this analyser deliberately stays in the read-only triage lane.
@@ -126,19 +133,19 @@ python eml_analyser.py suspicious.eml --html C:\cases\ticket-1234\report.html
 
 ## What the report contains
 
-The HTML report is a dark-mode, single-file document (no external assets, no JavaScript) with these sections:
+The HTML report is a dark-mode, single-file document (no external assets; the only JavaScript is a small, CSP-pinned clipboard helper for the IOC copy buttons) with these sections:
 
 1. **Header summary** — subject, from, to, date, message-ID, auth summary
 2. **Overall risk banner** — HIGH / MEDIUM / LOW with contributing factors
 3. **Analyst verdict helper** — quick-glance verdict cards
 4. **Sender identity** — with alignment analysis
-5. **Email authentication** — SPF / DKIM / DMARC table
+5. **Email authentication** — SPF / DKIM / DMARC table with additional notes
 6. **Email routing** — per-hop breakdown with sender/receiver split and TLS status
 7. **Security gateway verdicts** — Microsoft/Google spam and phishing scores
 8. **Originating-IP header claims** — cross-reference table for spoofing detection
 9. **URLs found** — with defanged versions and mismatch flags
 10. **Attachments** — metadata and risk assessment (no payloads written)
-11. **Indicators of compromise** — copy-paste-ready IOC block
+11. **Indicators of compromise** — per-IOC copy buttons, a red confirm-first button for live domains, IPs, emails and URLs, and a "Copy all (defanged)" button
 12. **Raw headers** — collapsible full-header view
 
 ## Risk scoring

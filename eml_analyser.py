@@ -25,6 +25,7 @@ import sys
 import os
 import re
 import json
+import base64
 import hashlib
 import html as _html
 import webbrowser
@@ -107,7 +108,7 @@ IPV4_RE = re.compile(IPV4_PATTERN)
 IPV6_PATTERN = r'(?:[A-Fa-f0-9]{0,4}:){2,7}[A-Fa-f0-9]{0,4}'
 IPV6_RE = re.compile(IPV6_PATTERN)
 
-# Curated multi-part TLD list for accurate registered-domain extraction
+# Curated multi-part TLD list for accurate root-domain extraction
 _MULTI_TLDS = frozenset({
     'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'net.uk', 'sch.uk', 'nhs.uk', 'police.uk', 'mod.uk',
     'co.jp', 'or.jp', 'ne.jp', 'ac.jp', 'go.jp',
@@ -140,6 +141,20 @@ def _is_valid_ipv6(s):
         return False
 
 
+def find_ipv6(text):
+    """Return validated IPv6 addresses found in text.
+    Skips the '::ffff:203' fragment of an IPv4-mapped address such as
+    ::ffff:203.0.113.9 - the IPv4 part is picked up by IPV4_RE instead."""
+    found = []
+    for m in IPV6_RE.finditer(text):
+        if text[m.end():m.end() + 1] == '.':
+            continue
+        cand = m.group(0).strip()
+        if _is_valid_ipv6(cand):
+            found.append(cand)
+    return found
+
+
 def _is_public_ipv4(ip):
     """Return True if IP is a globally routable public IPv4 address."""
     try:
@@ -168,8 +183,8 @@ def _is_public_ipv4(ip):
         return False
 
 
-def registered_domain(host):
-    """Extract registered domain accounting for multi-part TLDs."""
+def root_domain(host):
+    """Extract the root domain (e.g. example.co.uk from mail.example.co.uk), accounting for multi-part TLDs."""
     if not host:
         return ''
     host = str(host).lower().strip().rstrip('.')
@@ -183,17 +198,17 @@ def registered_domain(host):
 
 
 def domain_relation(d1, d2):
-    """Classify relationship between two domains: exact, subdomain, or mismatch."""
+    """Classify relationship between two domains: exact, root (same root domain, different subdomain), or mismatch."""
     if not d1 or not d2:
         return 'mismatch'
     d1 = d1.lower().strip().rstrip('.')
     d2 = d2.lower().strip().rstrip('.')
     if d1 == d2:
         return 'exact'
-    r1 = registered_domain(d1)
-    r2 = registered_domain(d2)
+    r1 = root_domain(d1)
+    r2 = root_domain(d2)
     if r1 == r2 and r1:
-        return 'subdomain'
+        return 'root'
     return 'mismatch'
 
 
@@ -238,7 +253,9 @@ def defang_email(e):
 
 
 def defang_ip(ip):
-    return str(ip).replace('.', '[.]')
+    """CyberChef-style IP defang: 1[.]2[.]3[.]4 and 2001[:]db8[:][:]1.
+    Handles IPv4-mapped IPv6 (::ffff:1.2.3.4) too, since both separators are replaced."""
+    return str(ip).replace('.', '[.]').replace(':', '[:]')
 
 
 def sha256(b):
@@ -340,19 +357,19 @@ def analyse_sender(msg):
         checks.append({'label': label, 'domain': other, 'relation': rel})
 
     mismatches = []
-    subdomain_matches = []
+    root_domain_matches = []
     for c in checks:
         if c['relation'] == 'mismatch':
             mismatches.append('Header From ({}) != {} ({})'.format(from_domain, c['label'], c['domain']))
-        elif c['relation'] == 'subdomain':
-            subdomain_matches.append('{} ({}) shares registered domain with From'.format(c['label'], c['domain']))
+        elif c['relation'] == 'root':
+            root_domain_matches.append('{} ({}) shares root domain with From'.format(c['label'], c['domain']))
 
     return dict(
         display_name=name, from_addr=from_addr, from_domain=from_domain,
         return_path=rp, rp_domain=rp_domain,
         reply_to=rt_addr, rt_domain=rt_domain,
         dkim_domain=dkim_domain, spf_domain=spf_domain,
-        checks=checks, mismatches=mismatches, subdomain_matches=subdomain_matches,
+        checks=checks, mismatches=mismatches, root_domain_matches=root_domain_matches,
     )
 
 
@@ -427,10 +444,8 @@ def parse_hops(msg):
         ips = set()
         for ip in IPV4_RE.findall(text):
             ips.add(ip)
-        for cand in IPV6_RE.findall(text):
-            cand = cand.strip()
-            if _is_valid_ipv6(cand):
-                ips.add(cand)
+        for cand in find_ipv6(text):
+            ips.add(cand)
         return sorted(ips)
 
     for i, raw in enumerate(received_headers):
@@ -710,9 +725,8 @@ def make_iocs(sender, hops, links, atts, msg):
             for ip in IPV4_RE.findall(v):
                 if _is_public_ipv4(ip):
                     ips.add(ip)
-            for cand in IPV6_RE.findall(v):
-                if _is_valid_ipv6(cand):
-                    ips.add(cand)
+            for cand in find_ipv6(v):
+                ips.add(cand)
 
     for l in links:
         urls.add(l['href'])
@@ -784,7 +798,6 @@ tr:hover td{background:var(--s2)}
 .hop-section{background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.04);border-radius:5px;padding:8px 12px;margin:4px 0}
 .hop-section-label{color:var(--ac);font-size:10px;text-transform:uppercase;letter-spacing:.6px;font-weight:700;margin-bottom:6px}
 .hop-arrow{text-align:center;color:var(--ac);font-size:20px;line-height:1;margin:2px 0;opacity:.7}
-.ioc{background:var(--s2);border:1px solid var(--bd);border-radius:6px;padding:14px;font-family:monospace;font-size:12px;white-space:pre;overflow-x:auto;line-height:1.9}
 .df{color:var(--warn);font-family:monospace;font-size:11px;word-break:break-all}
 .mu{color:var(--mu)}
 .verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
@@ -798,10 +811,102 @@ details>summary{cursor:pointer;list-style:none;padding:8px 0;color:var(--ac);fon
 details>summary::-webkit-details-marker{display:none}
 pre.raw{background:var(--s2);border:1px solid var(--bd);border-radius:6px;padding:12px;font-family:monospace;font-size:11px;white-space:pre-wrap;word-break:break-all;line-height:1.6;max-height:420px;overflow-y:auto;margin-top:10px}
 footer{text-align:center;color:var(--mu);font-size:11px;padding:24px 0;border-top:1px solid var(--bd);margin-top:8px}
-@media print{body{background:#fff;color:#000}.card{break-inside:avoid}}
+@media print{body{background:#fff;color:#000}.card{break-inside:avoid}.cb,.ioc-all,.fm{display:none!important}}
+.ioc-sec{margin-bottom:14px}
+table.auth th:nth-child(-n+2),table.auth td:nth-child(-n+2){white-space:nowrap;width:1%;word-break:normal}
+table.auth td:nth-child(3){width:30%;word-break:normal;overflow-wrap:anywhere}
+table.auth td:nth-child(4){word-break:normal;overflow-wrap:break-word}
+.ioc-sec:last-child{margin-bottom:0}
+.ioc-h{color:var(--mu);font-size:11px;text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-bottom:4px}
+.ioc-row{display:flex;align-items:center;gap:8px;padding:3px 8px;border-radius:4px;background:var(--s2);margin-bottom:3px}
+.ioc-row.sub{margin-left:18px}
+.ioc-k{color:var(--mu);font-family:monospace;font-size:11px;min-width:52px}
+.ioc-v{font-family:monospace;font-size:12px;word-break:break-all;flex:1}
+.ioc-btns{display:flex;gap:4px;flex-shrink:0}
+.cb{display:inline-flex;align-items:center;justify-content:center;width:26px;height:24px;border-radius:4px;cursor:pointer;background:transparent;border:1px solid var(--bd);color:var(--mu);padding:0}
+.cb svg{width:14px;height:14px;pointer-events:none}
+.cb:hover{color:var(--tx);border-color:var(--mu)}
+.cb.raw{color:var(--fail);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.08)}
+.cb.raw:hover{background:rgba(248,81,73,.2);border-color:var(--fail)}
+.cb.ok{color:var(--pass)!important;border-color:var(--pass)!important}
+.cb.err{color:var(--warn)!important;border-color:var(--warn)!important}
+.ioc-all{margin-left:auto;font-size:11px;font-weight:600;padding:3px 10px;border-radius:4px;cursor:pointer;background:transparent;border:1px solid var(--bd);color:var(--mu)}
+.ioc-all:hover{color:var(--tx);border-color:var(--mu)}
+.ioc-all.ok{color:var(--pass);border-color:var(--pass)}
+.ioc-key{color:var(--mu);font-size:11px;margin-bottom:12px}
+.ioc-key .cb{width:20px;height:18px;vertical-align:middle;cursor:default}
+.ioc-key .cb svg{width:11px;height:11px}
+.fm{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:10}
+.fm.show{display:flex}
+.fm-box{background:var(--s1);border:1px solid var(--fail);border-radius:8px;padding:18px 20px;max-width:520px;width:92%}
+.fm-t{color:var(--fail);font-weight:700;margin-bottom:8px}
+.fm-v{font-family:monospace;font-size:12px;background:var(--s2);border-radius:4px;padding:6px 8px;margin:10px 0;word-break:break-all;color:var(--warn)}
+.fm-b{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.fm-b button{padding:6px 14px;border-radius:5px;cursor:pointer;font-weight:600;font-size:12px}
+.fm-cancel{background:var(--s2);border:1px solid var(--bd);color:var(--tx)}
+.fm-go{background:rgba(248,81,73,.15);border:1px solid var(--fail);color:var(--fail)}
 """
 
 _RISK_CLS = {'HIGH': 'fail', 'MEDIUM': 'warn', 'LOW': 'pass'}
+
+# Same clipboard symbol on both buttons; colour tells them apart
+# (neutral = defanged copy, red = original / fanged copy).
+_COPY_SVG = ('<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">'
+             '<rect x="5.5" y="5.5" width="8" height="9" rx="1.5"/>'
+             '<path d="M10.5 5.5V3a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v6.5A1.5 1.5 0 0 0 4 11h1.5"/></svg>')
+
+# The only script in the report: clipboard copy for the IOC buttons and the
+# "copy original" confirmation dialog. Static text, so the Content-Security-
+# Policy pins it by SHA-256 hash and no other script can run in the report.
+_COPY_JS = r"""
+(function(){
+var modal=document.getElementById('fang-modal'),mv=document.getElementById('fang-val'),
+    go=document.getElementById('fang-go'),cancel=document.getElementById('fang-cancel'),pending=null;
+function flash(b,ok){var c=ok?'ok':'err';b.classList.add(c);setTimeout(function(){b.classList.remove(c);},1200);}
+function fallback(t,b){var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');
+  ta.style.position='fixed';ta.style.top='-1000px';document.body.appendChild(ta);ta.select();
+  var ok=false;try{ok=document.execCommand('copy');}catch(e){}document.body.removeChild(ta);flash(b,ok);}
+function copy(t,b){if(navigator.clipboard&&window.isSecureContext){
+  navigator.clipboard.writeText(t).then(function(){flash(b,true);},function(){fallback(t,b);});}else{fallback(t,b);}}
+function closeModal(){modal.classList.remove('show');pending=null;}
+document.addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('.cb,.ioc-all'):null;
+  if(!b||b.closest('.ioc-key'))return;
+  if(b.classList.contains('raw')){pending=b;mv.textContent=b.getAttribute('data-d');
+    modal.classList.add('show');cancel.focus();return;}
+  copy(b.getAttribute('data-v'),b);});
+go.addEventListener('click',function(){var b=pending;closeModal();if(b){copy(b.getAttribute('data-v'),b);}});
+cancel.addEventListener('click',closeModal);
+modal.addEventListener('click',function(e){if(e.target===modal)closeModal();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&modal.classList.contains('show'))closeModal();});
+})();
+"""
+_COPY_JS_HASH = base64.b64encode(hashlib.sha256(_COPY_JS.encode('utf-8')).digest()).decode('ascii')
+_CSP = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{}'; "
+        "base-uri 'none'; form-action 'none'").format(_COPY_JS_HASH)
+
+
+def _copy_btn(value, label):
+    """Neutral copy button: copies the (defanged) value shown."""
+    return '<button type="button" class="cb" data-v="{}" title="Copy {}" aria-label="Copy {}">{}</button>'.format(
+        esc(value), esc(label), esc(label), _COPY_SVG)
+
+
+def _raw_btn(original, defanged, label):
+    """Red copy button: copies the ORIGINAL live value after a confirmation dialog."""
+    return ('<button type="button" class="cb raw" data-v="{}" data-d="{}" '
+            'title="Copy ORIGINAL {} (not defanged) - asks for confirmation" '
+            'aria-label="Copy original {}, not defanged">{}</button>').format(
+        esc(original), esc(defanged), esc(label), esc(label), _COPY_SVG)
+
+
+def _ioc_row(shown, label, original=None, key=None, sub=False):
+    k = '<span class="ioc-k">{}</span>'.format(esc(key)) if key else ''
+    btns = _copy_btn(shown, label)
+    if original is not None and original != shown:
+        btns += _raw_btn(original, shown, label)
+    return '<div class="ioc-row{}">{}<span class="ioc-v">{}</span><span class="ioc-btns">{}</span></div>\n'.format(
+        ' sub' if sub else '', k, esc(shown), btns)
 
 
 def html_report(path, msg, sender, auth, hops, links, atts, ms, iocs):
@@ -858,14 +963,13 @@ def html_report(path, msg, sender, auth, hops, links, atts, ms, iocs):
         risk = 'MEDIUM'
     else:
         risk = 'LOW'
-    risk_icon = {'HIGH': '[!!]', 'MEDIUM': '[!]', 'LOW': '[ok]'}[risk]
 
     # Verdict cards
     verdicts = []
     if sender['mismatches']:
-        verdicts.append(('yes', 'Sender Mismatch', '{} domain(s) do not share registered domain with From'.format(len(sender['mismatches']))))
-    elif sender['subdomain_matches']:
-        verdicts.append(('maybe', 'Sender TLD Match', 'Related-domain alignment (e.g. amazon.co.uk vs bounces.amazon.co.uk) - typical for legitimate bulk mail'))
+        verdicts.append(('yes', 'Sender Mismatch', '{} domain(s) do not share root domain with From'.format(len(sender['mismatches']))))
+    elif sender['root_domain_matches']:
+        verdicts.append(('maybe', 'Sender Root-Domain Match', 'Same root domain, different subdomain (e.g. amazon.co.uk vs bounces.amazon.co.uk) - typical for legitimate bulk mail'))
     else:
         verdicts.append(('no', 'Sender Exact Match', 'All sender-identity domains align exactly'))
 
@@ -919,6 +1023,35 @@ def html_report(path, msg, sender, auth, hops, links, atts, ms, iocs):
             ioc_text += '    SHA256: ' + h['sha256'] + '\n'
             ioc_text += '    MD5:    ' + h['md5'] + '\n'
 
+    ioc_html = ''
+    if iocs['domains']:
+        ioc_html += '<div class="ioc-sec"><div class="ioc-h">Domains</div>\n'
+        for d in iocs['domains']:
+            ioc_html += _ioc_row(defang(d) if '.' in d else d, 'domain', original=d)
+        ioc_html += '</div>\n'
+    if iocs['ips']:
+        ioc_html += '<div class="ioc-sec"><div class="ioc-h">IP Addresses</div>\n'
+        for i in iocs['ips']:
+            ioc_html += _ioc_row(defang_ip(i), 'IP', original=i)
+        ioc_html += '</div>\n'
+    if iocs['emails']:
+        ioc_html += '<div class="ioc-sec"><div class="ioc-h">Email Addresses</div>\n'
+        for e in iocs['emails']:
+            ioc_html += _ioc_row(defang_email(e), 'email address', original=e)
+        ioc_html += '</div>\n'
+    if iocs['urls']:
+        ioc_html += '<div class="ioc-sec"><div class="ioc-h">URLs (Defanged)</div>\n'
+        for u in iocs['urls']:
+            ioc_html += _ioc_row(defang(u), 'URL', original=u)
+        ioc_html += '</div>\n'
+    if iocs['hashes']:
+        ioc_html += '<div class="ioc-sec"><div class="ioc-h">File Hashes</div>\n'
+        for h in iocs['hashes']:
+            ioc_html += _ioc_row(h['filename'], 'filename')
+            ioc_html += _ioc_row(h['sha256'], 'SHA-256', key='SHA256', sub=True)
+            ioc_html += _ioc_row(h['md5'], 'MD5', key='MD5', sub=True)
+        ioc_html += '</div>\n'
+
     raw_hdrs = '\n'.join('{}: {}'.format(k, v) for k, v in msg.items())
 
     subj = _decode_hdr(msg.get('Subject', '(no subject)'))
@@ -927,20 +1060,36 @@ def html_report(path, msg, sender, auth, hops, links, atts, ms, iocs):
     msgid = msg.get('Message-ID', '')
 
     # Notes
+    # P1 = envelope sender (Return-Path / smtp.mailfrom), P2 = Visible From header.
+    # Labels match the Sender Identity card so notes can be cross-referenced.
     spf_note = ''
     if spf_r == 'pass' and sender.get('spf_domain') and sender.get('from_domain'):
-        if sender['spf_domain'] != sender['from_domain']:
-            spf_note = 'Passed for envelope sender only - not visible From'
+        rel = domain_relation(sender['spf_domain'], sender['from_domain'])
+        if rel == 'root':
+            spf_note = ('Passed for the envelope sender (P1) domain, which shares a root domain '
+                        'with the Visible From (P2) domain')
+        elif rel == 'mismatch':
+            spf_note = ('Passed for the envelope sender (P1) domain only - not the '
+                        'Visible From (P2) domain')
     dkim_note = ''
     if dkim_r == 'pass' and auth['dkim'].get('domain') and sender.get('from_domain'):
-        if auth['dkim']['domain'] != sender['from_domain']:
-            dkim_note = 'Signed by a domain other than visible From'
+        rel = domain_relation(auth['dkim']['domain'], sender['from_domain'])
+        if rel == 'root':
+            dkim_note = 'Signed by a domain that shares a root domain with the Visible From (P2) domain'
+        elif rel == 'mismatch':
+            dkim_note = 'Signed by a domain unrelated to the Visible From (P2) domain'
     dmar_note = ''
     if dmar_r == 'fail':
-        dmar_note = 'Visible From not authenticated. Action: ' + auth['dmarc'].get('action', 'none')
+        dmar_note = 'Visible From (P2) domain failed DMARC - neither SPF nor DKIM passed for a domain aligned with it'
+        action = auth['dmarc'].get('action') or ''
+        if action:
+            dmar_note += '. Receiving server action: ' + action
+            if action.lower() == 'none':
+                dmar_note += ' (no DMARC enforcement applied)'
 
     H = '<!DOCTYPE html><html lang="en">\n'
-    H += '<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n'
+    H += '<head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="{}">\n'.format(_CSP)
+    H += '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
     H += '<title>Phishing Analysis - {}</title><style>{}</style></head>\n'.format(esc(fname), _CSS)
     H += '<body><div class="wrap">\n\n'
 
@@ -957,7 +1106,7 @@ def html_report(path, msg, sender, auth, hops, links, atts, ms, iocs):
     H += '      <div class="mbox"><div class="ml">Auth Summary</div><div class="mv">{} SPF &nbsp; {} DKIM &nbsp; {} DMARC</div></div>\n'.format(badge(spf_r), badge(dkim_r), badge(dmar_r))
     H += '    </div>\n  </div>\n</div>\n\n'
 
-    H += '<div class="banner {}">{} Overall Risk: <strong>{}</strong> &nbsp;|&nbsp; {} indicator(s) detected &nbsp;|&nbsp; score: {}</div>\n'.format(risk, risk_icon, risk, len(indicators), sc)
+    H += '<div class="banner {}">Overall Risk: <strong>{}</strong> &nbsp;|&nbsp; {} indicator(s) detected &nbsp;|&nbsp; score: {}</div>\n'.format(risk, risk, len(indicators), sc)
     if indicators:
         H += '<div class="card" style="margin-top:-8px">\n'
         H += '  <div class="card-bd" style="padding:10px 18px">\n'
@@ -990,9 +1139,9 @@ def html_report(path, msg, sender, auth, hops, links, atts, ms, iocs):
         for m in sender['mismatches']:
             H += '<li>{}</li>'.format(esc(m))
         H += '</ul></div>\n'
-    if sender['subdomain_matches']:
-        H += '    <div class="alert" style="background:rgba(227,179,65,.07);border-color:rgba(227,179,65,.3);color:#e3b341"><b>Registered-Domain Match (Subdomain)</b><ul>'
-        for m in sender['subdomain_matches']:
+    if sender['root_domain_matches']:
+        H += '    <div class="alert" style="background:rgba(227,179,65,.07);border-color:rgba(227,179,65,.3);color:#e3b341"><b>Root-Domain Match (Different Subdomain)</b><ul>'
+        for m in sender['root_domain_matches']:
             H += '<li>{}</li>'.format(esc(m))
         H += '</ul></div>\n'
     H += '  </div>\n</div>\n\n'
@@ -1000,7 +1149,7 @@ def html_report(path, msg, sender, auth, hops, links, atts, ms, iocs):
     H += '<div class="card">\n'
     H += '  <div class="card-hd">Email Authentication (SPF / DKIM / DMARC)</div>\n'
     H += '  <div class="card-bd">\n'
-    H += '  <table><thead><tr><th>Check</th><th>Result</th><th>Domain</th><th>Analyst Note</th></tr></thead><tbody>\n'
+    H += '  <table class="auth"><thead><tr><th>Check</th><th>Result</th><th>Domain</th><th>Additional Notes</th></tr></thead><tbody>\n'
     H += '    <tr><td>SPF</td><td>{}</td><td>{}</td><td>{}</td></tr>\n'.format(badge(spf_r), esc(auth['spf'].get('domain', '-')), esc(spf_note))
     H += '    <tr><td>DKIM</td><td>{}</td><td>{}</td><td>{}</td></tr>\n'.format(badge(dkim_r), esc(auth['dkim'].get('domain', '-')), esc(dkim_note))
     H += '    <tr><td>DMARC</td><td>{}</td><td>{}</td><td>{}</td></tr>\n'.format(badge(dmar_r), esc(auth['dmarc'].get('domain', '-')), esc(dmar_note))
@@ -1162,8 +1311,17 @@ def html_report(path, msg, sender, auth, hops, links, atts, ms, iocs):
     H += '  </div>\n</div>\n\n'
 
     H += '<div class="card">\n'
-    H += '  <div class="card-hd">Indicators of Compromise (IOCs)</div>\n'
-    H += '  <div class="card-bd"><pre class="ioc">{}</pre></div>\n'.format(esc(ioc_text.strip()))
+    if ioc_html:
+        H += '  <div class="card-hd">Indicators of Compromise (IOCs)'
+        H += '<button type="button" class="ioc-all" data-v="{}" title="Copy every IOC as a defanged text block">Copy all (defanged)</button></div>\n'.format(esc(ioc_text.strip()))
+        H += '  <div class="card-bd">\n'
+        H += '    <div class="ioc-key"><span class="cb">{}</span> Copy defanged IOC &nbsp;|&nbsp; '.format(_COPY_SVG)
+        H += '<span class="cb raw">{}</span> Copy original/live IOC</div>\n'.format(_COPY_SVG)
+        H += ioc_html
+        H += '  </div>\n'
+    else:
+        H += '  <div class="card-hd">Indicators of Compromise (IOCs)</div>\n'
+        H += '  <div class="card-bd"><p class="mu" style="font-style:italic">No IOCs extracted.</p></div>\n'
     H += '</div>\n\n'
 
     H += '<div class="card">\n'
@@ -1175,7 +1333,18 @@ def html_report(path, msg, sender, auth, hops, links, atts, ms, iocs):
 
     H += '<footer>EML Phishing Analyser | {} | {}<br>\n'.format(esc(ts), esc(fname))
     H += '<span style="color:#f85149">Analyst use only. Do not open attachments or visit defanged URLs.</span></footer>\n'
-    H += '</div></body></html>'
+    H += '</div>\n'
+    H += '<div class="fm" id="fang-modal" role="dialog" aria-modal="true" aria-labelledby="fang-title"><div class="fm-box">\n'
+    H += '  <div class="fm-t" id="fang-title">Copy the ORIGINAL (not defanged) value?</div>\n'
+    H += '  <div>You are about to copy the live, clickable form of this IOC. Pasting it into a browser, chat, '
+    H += 'ticket or document can turn it into an active link to potentially malicious infrastructure.</div>\n'
+    H += '  <div class="fm-v" id="fang-val"></div>\n'
+    H += '  <div>Only continue if you need the exact value (e.g. for a blocklist or SIEM query).</div>\n'
+    H += '  <div class="fm-b"><button type="button" class="fm-cancel" id="fang-cancel">Cancel</button>'
+    H += '<button type="button" class="fm-go" id="fang-go">Copy original</button></div>\n'
+    H += '</div></div>\n'
+    H += '<script>{}</script>\n'.format(_COPY_JS)
+    H += '</body></html>'
 
     return H
 
@@ -1197,7 +1366,7 @@ def print_summary(sender, auth, hops, links, atts, iocs):
     print('  DKIM domain: ' + (sender['dkim_domain'] or '-'))
     for m in sender['mismatches']:
         print('  [!] ' + m)
-    for m in sender['subdomain_matches']:
+    for m in sender['root_domain_matches']:
         print('  [i] ' + m)
 
     print('\nAUTHENTICATION')
