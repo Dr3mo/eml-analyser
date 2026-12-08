@@ -23,39 +23,41 @@ These screenshots were generated from the sample emails in the [`samples/`](samp
 
 Below are the reports generated from the two sample emails included with this project — one clean, one obvious phishing — to illustrate what the tool produces end to end.
 
+
 ### Clean email
 
-![Overview and verdict cards for a clean email](screenshots/01_benign_overview.png)
 *Overall risk banner, verdict cards, and header summary for a legitimate marketing email — LOW risk, no contributing factors. The amber **Sender Root-Domain Match** tile shows the DKIM domain (`example.org`) shares a root domain with the From domain (`marketing.example.org`) — informational, not scored.*
+![Overview and verdict cards for a clean email](screenshots/01_benign_overview.png)
 
-![Sender identity with root-domain match and authentication notes](screenshots/10_benign_sender_auth.png)
 *Sender Identity card with the Root-Domain Match (Different Subdomain) note, and the Email Authentication table whose Additional Notes explain the alignment in P1/P2 terms.*
+![Sender identity with root-domain match and authentication notes](screenshots/10_benign_sender_auth.png)
 
-![Received-hop routing chain](screenshots/02_benign_routing.png)
 *Per-hop breakdown of the Received chain, with sender and receiver split cleanly and TLS badges on every hop.*
+![Received-hop routing chain](screenshots/02_benign_routing.png)
 
-![Security gateway verdicts](screenshots/03_benign_gateway.png)
 *Microsoft SCL and BCL scores parsed with human-readable meanings, plus the Originating-IP Header Claims table for cross-referencing.*
+![Security gateway verdicts](screenshots/03_benign_gateway.png)
+
 
 ### Phishing email
 
-![Overview and contributing factors panel for a phishing email](screenshots/04_phishing_overview.png)
 *HIGH risk banner with the Contributing Factors panel listing every triggered indicator and its weight — full transparency behind the score.*
+![Overview and contributing factors panel for a phishing email](screenshots/04_phishing_overview.png)
 
-![Sender identity with domain mismatch alert and authentication results](screenshots/05_phishing_sender.png)
 *Sender Identity card showing the Visible From (P2), envelope sender (P1), Reply-To, and DKIM domain — with a mismatch alert when they do not share a root domain — followed by the Email Authentication table, where the Additional Notes tie the DMARC failure back to the Visible From (P2) domain.*
+![Sender identity with domain mismatch alert and authentication results](screenshots/05_phishing_sender.png)
 
-![URL display-vs-href mismatch detection](screenshots/06_phishing_urls.png)
 *URLs table flagging a visible-text-vs-actual-href mismatch — the visible link claimed to go to `microsoftonline.example` but the actual destination was a credential-harvesting host.*
+![URL display-vs-href mismatch detection](screenshots/06_phishing_urls.png)
 
-![Attachment metadata and risk assessment](screenshots/07_phishing_attachment.png)
 *Attachment section showing metadata, hashes, and risk notes for a suspicious HTML attachment — payload is never written to disk.*
+![Attachment metadata and risk assessment](screenshots/07_phishing_attachment.png)
 
-![Indicators of Compromise section with copy buttons](screenshots/08_phishing_iocs.png)
 *Defanged domains, IPs (IPv4 and IPv6), email addresses, URLs, and file hashes. Each IOC has a neutral copy button for the defanged value and a red button, with the same symbol, for the original live value. **Copy all (defanged)** grabs the whole block for a ticket.*
+![Indicators of Compromise section with copy buttons](screenshots/08_phishing_iocs.png)
 
-![Warning shown before copying a live IOC](screenshots/09_phishing_copy_original_warning.png)
 *Clicking a red button opens this warning before anything is copied. Cancel has focus, so pressing Enter or Escape copies nothing, which prevents live malicious IOCs being pasted somewhere by accident.*
+![Warning shown before copying a live IOC](screenshots/09_phishing_copy_original_warning.png)
 
 ## Safety model
 
